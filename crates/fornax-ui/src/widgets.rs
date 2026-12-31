@@ -132,6 +132,17 @@ impl UiContext {
         });
     }
 
+    /// Draws the embedded Fornax brand emblem (`mode = 2.0`) clipped cleanly to a rounded rect.
+    pub fn draw_logo(&mut self, rect: UiRect, corner_radius: f32) {
+        self.quads.push(UiQuad {
+            rect: [rect.x, rect.y, rect.w, rect.h],
+            uv: [0.0, 0.0, 1.0, 1.0],
+            color: Color::WHITE.to_array(),
+            border_color: self.theme.accent.to_array(),
+            params: [corner_radius, 1.0, 2.0, 1.0],
+        });
+    }
+
     /// Draws crisp monospace ASCII text using the embedded font atlas.
     pub fn draw_text(&mut self, x: f32, y: f32, text: &str, scale: f32, color: Color) {
         let adv = 8.0 * scale;

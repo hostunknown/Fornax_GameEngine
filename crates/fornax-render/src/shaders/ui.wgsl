@@ -1,4 +1,4 @@
-// Fornax Engine — Hardware-Accelerated Single-Draw-Call SDF 2D UI & Crisp Font Shader
+// Fornax Engine — Hardware-Accelerated Single-Draw-Call SDF 2D UI, Brand Emblem & Crisp Font Shader
 
 struct UiUniforms {
     screen_size: vec4<f32>, // width, height, inv_w, inv_h
@@ -9,13 +9,15 @@ struct UiQuad {
     uv: vec4<f32>,
     color: vec4<f32>,
     border_color: vec4<f32>,
-    params: vec4<f32>, // corner_radius, border_width, mode (0=SDF rect, 1=glyph), softness
+    params: vec4<f32>, // corner_radius, border_width, mode (0=SDF rect, 1=glyph, 2=logo), softness
 };
 
 @group(0) @binding(0) var<uniform> ui: UiUniforms;
 @group(0) @binding(1) var<storage, read> quads: array<UiQuad>;
 @group(0) @binding(2) var font_tex: texture_2d<f32>;
 @group(0) @binding(3) var font_sampler: sampler;
+@group(0) @binding(4) var logo_tex: texture_2d<f32>;
+@group(0) @binding(5) var logo_sampler: sampler;
 
 struct VsOut {
     @builtin(position) pos: vec4<f32>,
@@ -64,8 +66,10 @@ fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let q = quads[in.quad_idx];
     let glyph_alpha = textureSampleLevel(font_tex, font_sampler, in.uv, 0.0).a;
+    let logo_sample = textureSampleLevel(logo_tex, logo_sampler, in.uv, 0.0);
 
-    if (q.params.z > 0.5) {
+    let mode = q.params.z;
+    if (mode > 0.5 && mode < 1.5) {
         let a = glyph_alpha * q.color.a;
         if (a < 0.02) {
             discard;
@@ -83,6 +87,16 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     }
 
     let border_w = q.params.y;
+    if (mode >= 1.5) {
+        // Brand Logo Emblem (already uploaded as Rgba8UnormSrgb so logo_sample.rgb is linear!)
+        var rgb = logo_sample.rgb;
+        if (border_w > 0.05) {
+            let border_t = smoothstep(-border_w - 0.5, -border_w + 0.5, d);
+            rgb = mix(rgb, srgb_to_linear(q.border_color.rgb), border_t * 0.75);
+        }
+        return vec4<f32>(rgb, logo_sample.a * aa);
+    }
+
     var col = q.color;
     if (border_w > 0.05) {
         let border_t = smoothstep(-border_w - 0.5, -border_w + 0.5, d);

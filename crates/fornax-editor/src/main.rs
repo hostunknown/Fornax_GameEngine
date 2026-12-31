@@ -14,7 +14,9 @@ use winit::dpi::LogicalSize;
 use winit::event::{DeviceEvent, ElementState, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::keyboard::{KeyCode, PhysicalKey};
-use winit::window::{Window, WindowId};
+use winit::window::{Icon, Window, WindowId};
+
+const FORNAX_ICON_RGBA: &[u8] = include_bytes!("../../../assets/branding/fornax_icon_128.rgba");
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
@@ -239,9 +241,12 @@ impl ApplicationHandler for StudioApp {
         if self.session.is_some() {
             return;
         }
-        let attrs = Window::default_attributes()
+        let mut attrs = Window::default_attributes()
             .with_title("Fornax Studio v0.1 — Next-Gen Rust Game Engine")
             .with_inner_size(LogicalSize::new(1600.0, 900.0));
+        if let Ok(icon) = Icon::from_rgba(FORNAX_ICON_RGBA.to_vec(), 128, 128) {
+            attrs = attrs.with_window_icon(Some(icon));
+        }
         let window = Arc::new(event_loop.create_window(attrs).expect("create window"));
         let size = window.inner_size();
 

@@ -6,6 +6,10 @@ license.workspace = true
 authors.workspace = true
 description = "Fornax Studio — Interactive 3D Engine Editor, Live PBR Showcase, Headless Capture & Benchmark Runner"
 
+[[bin]]
+name = "FornaxStudio"
+path = "src/main.rs"
+
 [dependencies]
 fornax-math.workspace = true
 fornax-core.workspace = true

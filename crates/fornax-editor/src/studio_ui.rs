@@ -42,11 +42,11 @@ pub fn build_studio_ui(
     // ---- 1. Top Studio Toolbar ----
     let bar = UiRect::new(12.0, 10.0, w - 24.0, 42.0);
     ui.draw_rect(bar, theme.panel_header, theme.panel_border, 8.0, 1.2);
-    ui.draw_rect(UiRect::new(22.0, 18.0, 6.0, 26.0), theme.accent, Color::TRANSPARENT, 3.0, 0.0);
-    ui.draw_text(36.0, 24.0, "FORNAX STUDIO v0.1", 1.5, theme.text_primary);
+    ui.draw_logo(UiRect::new(20.0, 15.0, 32.0, 32.0), 6.0);
+    ui.draw_text(60.0, 24.0, "FORNAX STUDIO v0.1", 1.45, theme.text_primary);
 
     // Simulation Playback Controls (Zero-Reload Instant ECS Snapshot!)
-    let mut cx = 278.0;
+    let mut cx = 292.0;
     let play_lbl = if engine.playing { "PAUSE" } else { "PLAY" };
     if ui.button(UiRect::new(cx, 17.0, 74.0, 28.0), play_lbl, engine.playing) {
         engine.playing = !engine.playing;

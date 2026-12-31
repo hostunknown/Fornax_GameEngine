@@ -1,11 +1,19 @@
-# Fornax Game Engine
+<p align="center">
+  <img src="assets/branding/fornax_logo.png" alt="Fornax Game Engine Logo" width="160" />
+</p>
 
-[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](LICENSE-MIT)
-[![Language: Rust 2024](https://img.shields.io/badge/rust-2024%20edition-orange.svg)](Cargo.toml)
-[![1080p GPU Frame](https://img.shields.io/badge/RTX%204060%201080p-338%20FPS%20(2.96ms)-brightgreen.svg)](#verified-benchmarks)
-[![Binary Size](https://img.shields.io/badge/studio%20binary-5.9%20MB-informational.svg)](#verified-benchmarks)
+<h1 align="center">Fornax Game Engine</h1>
 
-> **Fast by construction. Free forever. Zero legacy weight.**
+<p align="center">
+  <strong>Fast by construction. Free forever. Zero legacy weight.</strong>
+</p>
+
+<p align="center">
+  <a href="LICENSE-MIT"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg" alt="License: MIT OR Apache-2.0" /></a>
+  <a href="Cargo.toml"><img src="https://img.shields.io/badge/rust-2024%20edition-orange.svg" alt="Rust 2024" /></a>
+  <a href="#verified-benchmarks"><img src="https://img.shields.io/badge/RTX%204060%201080p-338%20FPS%20(2.96ms)-brightgreen.svg" alt="RTX 4060 1080p 338 FPS" /></a>
+  <a href="https://github.com/hostunknown/Fornax_GameEngine/releases"><img src="https://img.shields.io/badge/download-FornaxStudio.exe%20(5.9%20MB)-FF9E2C.svg" alt="Download FornaxStudio.exe" /></a>
+</p>
 
 ![Fornax Studio — Golden Hour Celestial Sanctuary (1920x1080 @ 338 FPS on RTX 4060)](docs/screenshots/01_fornax_studio_golden_hour.png)
 
@@ -31,20 +39,24 @@
 
 ---
 
-## Quick Start
+## Download & Quick Start
 
+### Windows Prebuilt Executable
+Download **`FornaxStudio.exe`** (standalone ~6 MB native binary — zero install, zero runtime dependencies) from [**GitHub Releases (`v0.1.0`)**](https://github.com/hostunknown/Fornax_GameEngine/releases) and double-click to launch **Fornax Studio**.
+
+### Build From Source
 ```bash
 # 1. Run full workspace test suite (all 15 crates + live GPU smoke test)
 cargo test --workspace
 
 # 2. Launch interactive Fornax Studio 3D Editor (Celestial Sanctuary showcase)
-cargo run --release -p fornax-editor
+cargo run --release --bin FornaxStudio
 
 # 3. Capture 1920x1080 showcase & debug-pass screenshots headlessly on GPU
-cargo run --release -p fornax-editor -- --capture captures
+cargo run --release --bin FornaxStudio -- --capture captures
 
 # 4. Run full CPU + GPU quantitative benchmark suite
-cargo run --release -p fornax-editor -- --bench
+cargo run --release --bin FornaxStudio -- --bench
 ```
 
 ### Studio Controls

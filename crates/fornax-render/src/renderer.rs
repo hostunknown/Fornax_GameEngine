@@ -115,6 +115,8 @@ pub struct FornaxRenderer {
     marble_normal_view: wgpu::TextureView,
     _font_tex: wgpu::Texture,
     font_view: wgpu::TextureView,
+    _logo_tex: wgpu::Texture,
+    logo_view: wgpu::TextureView,
 
     // Pipelines
     cull_pipeline: wgpu::ComputePipeline,
@@ -349,6 +351,16 @@ impl FornaxRenderer {
             ATLAS_HEIGHT,
             &font_rgba,
             wgpu::TextureFormat::Rgba8Unorm,
+        );
+        let logo_rgba = include_bytes!("../../../assets/branding/fornax_icon_128.rgba");
+        let (logo_tex, logo_view) = upload_rgba8_tex(
+            &device,
+            &queue,
+            "Fornax Brand Emblem",
+            128,
+            128,
+            logo_rgba,
+            wgpu::TextureFormat::Rgba8UnormSrgb,
         );
 
         // Compile all WGSL shaders upfront (ZERO runtime PSO stutter!)
@@ -596,6 +608,8 @@ impl FornaxRenderer {
             marble_normal_view,
             _font_tex: font_tex,
             font_view,
+            _logo_tex: logo_tex,
+            logo_view,
             cull_pipeline,
             hiz_copy_pipeline,
             hiz_down_pipeline,
@@ -1212,6 +1226,8 @@ impl FornaxRenderer {
                     wgpu::BindGroupEntry { binding: 1, resource: self.ui_quad_buf.as_entire_binding() },
                     wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::TextureView(&self.font_view) },
                     wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Sampler(&self.nearest_sampler) },
+                    wgpu::BindGroupEntry { binding: 4, resource: wgpu::BindingResource::TextureView(&self.logo_view) },
+                    wgpu::BindGroupEntry { binding: 5, resource: wgpu::BindingResource::Sampler(&self.linear_sampler) },
                 ],
             });
             let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
