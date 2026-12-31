@@ -1,0 +1,65 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/fornax-math",
+    "crates/fornax-core",
+    "crates/fornax-ecs",
+    "crates/fornax-assets",
+    "crates/fornax-rhi",
+    "crates/fornax-render",
+    "crates/fornax-physics",
+    "crates/fornax-audio",
+    "crates/fornax-input",
+    "crates/fornax-ui",
+    "crates/fornax-script",
+    "crates/fornax-anim",
+    "crates/fornax-net",
+    "crates/fornax-engine",
+    "crates/fornax-editor",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "MIT OR Apache-2.0"
+authors = ["Fornax Game Engine Contributors"]
+
+[workspace.dependencies]
+fornax-math = { path = "crates/fornax-math" }
+fornax-core = { path = "crates/fornax-core" }
+fornax-ecs = { path = "crates/fornax-ecs" }
+fornax-assets = { path = "crates/fornax-assets" }
+fornax-rhi = { path = "crates/fornax-rhi" }
+fornax-render = { path = "crates/fornax-render" }
+fornax-physics = { path = "crates/fornax-physics" }
+fornax-audio = { path = "crates/fornax-audio" }
+fornax-input = { path = "crates/fornax-input" }
+fornax-ui = { path = "crates/fornax-ui" }
+fornax-script = { path = "crates/fornax-script" }
+fornax-anim = { path = "crates/fornax-anim" }
+fornax-net = { path = "crates/fornax-net" }
+fornax-engine = { path = "crates/fornax-engine" }
+
+wgpu = "31.0.1"
+winit = "0.30.13"
+pollster = "1.0.3"
+bytemuck = { version = "1.25.2", features = ["derive"] }
+parking_lot = "0.13.0"
+serde = { version = "1.0.230", features = ["derive"] }
+
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 4
+panic = "abort"
+strip = "symbols"
+
+[profile.bench]
+opt-level = 3
+lto = "thin"

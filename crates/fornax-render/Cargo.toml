@@ -1,0 +1,15 @@
+[package]
+name = "fornax-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Unified GPU-driven PBR renderer: Meshlet Culling, Hi-Z, CSM Soft Shadows, Nishita Sky, GTAO, Radiance Cascades GI, Bloom, AgX, FXAA, and SDF UI"
+
+[dependencies]
+fornax-math.workspace = true
+fornax-assets.workspace = true
+fornax-rhi.workspace = true
+fornax-ui.workspace = true
+bytemuck.workspace = true
+png = "0.18.1"

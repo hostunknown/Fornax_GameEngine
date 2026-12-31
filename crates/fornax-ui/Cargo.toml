@@ -1,0 +1,11 @@
+[package]
+name = "fornax-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Zero-dependency GPU-batched SDF 2D UI, embedded crisp font atlas, widgets, and real-time profiler graphs for Fornax Studio"
+
+[dependencies]
+fornax-math.workspace = true
+bytemuck.workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "fornax-anim"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Keyframe animation clips, crossfade AnimationPlayer, 1D blend trees, and analytic 2-bone Inverse Kinematics for Fornax Game Engine"
+
+[dependencies]
+fornax-math.workspace = true
+serde.workspace = true

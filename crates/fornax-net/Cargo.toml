@@ -1,0 +1,12 @@
+[package]
+name = "fornax-net"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Deterministic bit-packed snapshot serialization, smallest-three quaternion compression, delta snapshots, and rollback netcode buffer for Fornax Game Engine"
+
+[dependencies]
+fornax-math.workspace = true
+bytemuck.workspace = true
+serde.workspace = true

@@ -1,0 +1,13 @@
+[package]
+name = "fornax-script"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "FornaxScript (.fx) native scripting language compiler and sandboxed bytecode VM for Fornax Game Engine"
+
+[dependencies]
+fornax-math.workspace = true
+fornax-core.workspace = true
+fornax-ecs = { path = "../fornax-ecs" }
+serde.workspace = true

@@ -1,0 +1,11 @@
+[package]
+name = "fornax-input"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Frame-coherent keyboard/mouse input state, action bindings, and 1D/2D axis mapping for Fornax Game Engine"
+
+[dependencies]
+fornax-math.workspace = true
+serde.workspace = true

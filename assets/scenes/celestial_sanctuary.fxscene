@@ -1,0 +1,73 @@
+{
+  "version": 1,
+  "name": "Celestial Sanctuary",
+  "sun_elevation_deg": 22.0,
+  "sun_azimuth_deg": 36.0,
+  "camera": {
+    "position": { "x": 0.0, "y": 5.4, "z": 15.8 },
+    "target": { "x": 0.0, "y": 2.2, "z": 0.0 },
+    "fov_deg": 50.0,
+    "near": 0.1,
+    "far": 400.0
+  },
+  "point_lights": [
+    {
+      "name": "SolarAmberSentinel",
+      "position": { "x": 4.65, "y": 2.55, "z": 0.0 },
+      "color": { "r": 1.0, "g": 0.58, "b": 0.18, "a": 1.0 },
+      "intensity": 26.0,
+      "radius": 16.0
+    },
+    {
+      "name": "StellarCyanSentinel",
+      "position": { "x": -4.65, "y": 2.85, "z": 0.0 },
+      "color": { "r": 0.16, "g": 0.84, "b": 1.0, "a": 1.0 },
+      "intensity": 26.0,
+      "radius": 16.0
+    }
+  ],
+  "entities": [
+    {
+      "name": "Hero_Solar_TorusKnot",
+      "mesh_kind": "torus_knot",
+      "transform": {
+        "translation": { "x": 0.0, "y": 2.75, "z": 0.0 },
+        "rotation": { "x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0 },
+        "scale": { "x": 1.0, "y": 1.0, "z": 1.0 }
+      },
+      "material": {
+        "name": "LiquidGold",
+        "base_color": { "r": 1.0, "g": 0.77, "b": 0.32, "a": 1.0 },
+        "metallic": 1.0,
+        "roughness": 0.14,
+        "emissive": { "x": 0.0, "y": 0.0, "z": 0.0 },
+        "emissive_strength": 0.0,
+        "texture_id": 0,
+        "uv_scale": 1.0,
+        "clearcoat": 0.5
+      },
+      "script": null
+    },
+    {
+      "name": "Orbital_Sentinel",
+      "mesh_kind": "uv_sphere",
+      "transform": {
+        "translation": { "x": 4.65, "y": 2.55, "z": 0.0 },
+        "rotation": { "x": 0.0, "y": 0.0, "z": 0.0, "w": 1.0 },
+        "scale": { "x": 0.42, "y": 0.42, "z": 0.42 }
+      },
+      "material": {
+        "name": "SolarAmberCore",
+        "base_color": { "r": 1.0, "g": 0.56, "b": 0.14, "a": 1.0 },
+        "metallic": 0.0,
+        "roughness": 0.25,
+        "emissive": { "x": 1.0, "g": 0.56, "b": 0.14 },
+        "emissive_strength": 9.5,
+        "texture_id": 0,
+        "uv_scale": 1.0,
+        "clearcoat": 0.0
+      },
+      "script": "assets/scripts/orbital_sentinel.fx"
+    }
+  ]
+}

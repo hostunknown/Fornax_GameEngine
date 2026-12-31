@@ -1,0 +1,23 @@
+[package]
+name = "fornax-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Unified Fornax Game Engine runtime uniting ECS, GPU-driven Renderer, 3D Physics, Spatial Audio, FornaxScript, Animation/IK, Netcode, Input, and Studio UI"
+
+[dependencies]
+fornax-math.workspace = true
+fornax-core.workspace = true
+fornax-ecs.workspace = true
+fornax-assets.workspace = true
+fornax-rhi.workspace = true
+fornax-render.workspace = true
+fornax-physics.workspace = true
+fornax-audio.workspace = true
+fornax-input.workspace = true
+fornax-ui.workspace = true
+fornax-script.workspace = true
+fornax-anim.workspace = true
+fornax-net.workspace = true
+serde.workspace = true

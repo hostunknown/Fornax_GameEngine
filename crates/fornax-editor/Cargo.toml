@@ -1,0 +1,18 @@
+[package]
+name = "fornax-editor"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Fornax Studio — Interactive 3D Engine Editor, Live PBR Showcase, Headless Capture & Benchmark Runner"
+
+[dependencies]
+fornax-math.workspace = true
+fornax-core.workspace = true
+fornax-ecs.workspace = true
+fornax-rhi.workspace = true
+fornax-render.workspace = true
+fornax-input.workspace = true
+fornax-ui.workspace = true
+fornax-engine.workspace = true
+winit.workspace = true

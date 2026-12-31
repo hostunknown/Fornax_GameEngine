@@ -1,0 +1,12 @@
+[package]
+name = "fornax-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Core runtime primitives: FrameArena, generational SlotMap, Work-Stealing JobSystem, Profiler, PRNG, Clock, Events, and Logger"
+
+[dependencies]
+fornax-math.workspace = true
+parking_lot.workspace = true
+serde.workspace = true

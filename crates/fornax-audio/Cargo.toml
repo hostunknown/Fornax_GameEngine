@@ -1,0 +1,17 @@
+[package]
+name = "fornax-audio"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Lock-free real-time 3D spatial audio mixer, procedural synthesizer, DSP filters, and Schroeder reverb for Fornax Game Engine"
+
+[features]
+default = []
+device = ["dep:cpal"]
+
+[dependencies]
+fornax-math.workspace = true
+fornax-core.workspace = true
+parking_lot.workspace = true
+cpal = { version = "0.18.2", optional = true }

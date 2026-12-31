@@ -1,0 +1,12 @@
+[package]
+name = "fornax-ecs"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Data-oriented Archetype ECS with SoA storage, change ticks, parallel DAG scheduler, hierarchy propagation, and instant WorldSnapshots"
+
+[dependencies]
+fornax-math.workspace = true
+fornax-core.workspace = true
+serde.workspace = true

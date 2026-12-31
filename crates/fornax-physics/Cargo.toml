@@ -1,0 +1,13 @@
+[package]
+name = "fornax-physics"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "3D Rigid Body Physics Engine with Dynamic SAH BVH, GJK+EPA narrowphase, Sequential Impulse solver, and ECS sync"
+
+[dependencies]
+fornax-math.workspace = true
+fornax-core.workspace = true
+fornax-ecs = { path = "../fornax-ecs" }
+serde.workspace = true
