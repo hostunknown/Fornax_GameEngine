@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "Fornax Studio — Interactive 3D Engine Editor, Live PBR Showcase, Headless Capture & Benchmark Runner"
+description = "Fornax Studio — High-Performance 3D Game & App Creation IDE, Live PBR/GI Viewport, FornaxScript Editor & Standalone Exporter"
 
 [[bin]]
 name = "FornaxStudio"
@@ -14,9 +14,14 @@ path = "src/main.rs"
 fornax-math.workspace = true
 fornax-core.workspace = true
 fornax-ecs.workspace = true
+fornax-assets.workspace = true
 fornax-rhi.workspace = true
 fornax-render.workspace = true
+fornax-physics.workspace = true
 fornax-input.workspace = true
-fornax-ui.workspace = true
+fornax-script.workspace = true
 fornax-engine.workspace = true
 winit.workspace = true
+egui.workspace = true
+egui-winit.workspace = true
+bytemuck.workspace = true

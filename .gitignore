@@ -1,6 +1,8 @@
 # Rust / Cargo / Built Executables
 /target/
 /dist/
+/exports/
+/scenes/
 /FornaxStudio.exe
 **/*.rs.bk
 *.pdb

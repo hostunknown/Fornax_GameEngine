@@ -1,4 +1,4 @@
-// Fornax Engine — Ground-Truth Ambient Occlusion (GTAO) Compute Shader
+// Fornax Engine — Fast Ground-Truth Ambient Occlusion (GTAO) Compute Shader (4 dirs x 3 steps)
 
 struct FrameUniforms {
     view_proj: mat4x4<f32>,
@@ -13,6 +13,9 @@ struct FrameUniforms {
     cascade_splits: vec4<f32>,
     cascade_vp: array<mat4x4<f32>, 3>,
     fog_params: vec4<f32>,
+    sky_zenith: vec4<f32>,
+    sky_horizon: vec4<f32>,
+    sky_ground: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
@@ -37,13 +40,18 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
 
+    if (frame.sky_zenith.w < 0.5) {
+        textureStore(out_ao, vec2<i32>(gid.xy), vec4<f32>(1.0));
+        return;
+    }
+
     let full_dims = textureDimensions(depth_tex);
     let scale = vec2<f32>(full_dims) / vec2<f32>(dims);
     let full_px = min(vec2<i32>(vec2<f32>(gid.xy) * scale + 0.5), vec2<i32>(full_dims) - vec2<i32>(1));
     let depth = textureLoad(depth_tex, full_px, 0);
 
     if (depth >= 0.99995) {
-        textureStore(out_ao, vec2<i32>(gid.xy), vec4<f32>(1.0, 1.0, 1.0, 1.0));
+        textureStore(out_ao, vec2<i32>(gid.xy), vec4<f32>(1.0));
         return;
     }
 
@@ -52,13 +60,13 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let world_n = normalize(textureLoad(normal_tex, full_px, 0).xyz);
     let cam_dist = length(frame.camera_pos.xyz - world_p);
 
-    let radius_world = 1.65;
-    let radius_px = clamp((radius_world / max(cam_dist, 0.5)) * f32(full_dims.y) * 0.55, 6.0, 48.0);
+    let radius_world = 1.6;
+    let radius_px = clamp((radius_world / max(cam_dist, 0.5)) * f32(full_dims.y) * 0.5, 5.0, 42.0);
     let jitter = ign(vec2<f32>(gid.xy));
 
     var occlusion = 0.0;
-    let num_dirs = 6;
-    let num_steps = 4;
+    let num_dirs = 4;
+    let num_steps = 3;
 
     for (var d: i32 = 0; d < num_dirs; d = d + 1) {
         let angle = (f32(d) + jitter) * (6.2831853 / f32(num_dirs));
@@ -66,7 +74,7 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         var max_h = 0.0;
 
         for (var s: i32 = 1; s <= num_steps; s = s + 1) {
-            let frac = (f32(s) - 0.35 + jitter * 0.35) / f32(num_steps);
+            let frac = (f32(s) - 0.3 + jitter * 0.3) / f32(num_steps);
             let step_px = vec2<i32>(vec2<f32>(full_px) + dir * (frac * frac * radius_px));
             if (step_px.x < 0 || step_px.y < 0 || step_px.x >= i32(full_dims.x) || step_px.y >= i32(full_dims.y)) {
                 continue;
@@ -88,6 +96,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         occlusion = occlusion + max_h;
     }
 
-    let ao = pow(clamp(1.0 - (occlusion / f32(num_dirs)) * 1.15, 0.12, 1.0), 1.35);
+    let ao = pow(clamp(1.0 - (occlusion / f32(num_dirs)) * 1.12, 0.14, 1.0), 1.3);
     textureStore(out_ao, vec2<i32>(gid.xy), vec4<f32>(ao, ao, ao, 1.0));
 }

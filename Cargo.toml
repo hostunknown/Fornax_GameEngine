@@ -19,7 +19,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT OR Apache-2.0"
 authors = ["Fornax Game Engine Contributors"]
@@ -42,6 +42,8 @@ fornax-engine = { path = "crates/fornax-engine" }
 
 wgpu = "31.0.1"
 winit = "0.30.13"
+egui = { version = "0.38.1", features = ["bytemuck", "default_fonts"] }
+egui-winit = { version = "0.38.1", default-features = false, features = ["clipboard"] }
 pollster = "1.0.3"
 bytemuck = { version = "1.25.2", features = ["derive"] }
 parking_lot = "0.13.0"

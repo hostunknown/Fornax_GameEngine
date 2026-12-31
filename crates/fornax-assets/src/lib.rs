@@ -16,5 +16,8 @@ pub use fxpak::FxPak;
 pub use material::PbrMaterial;
 pub use mesh::{MeshData, Vertex};
 pub use meshlet::{bake_meshlets, Meshlet, MAX_MESHLET_TRIANGLES, MAX_MESHLET_VERTICES};
-pub use scene::{SceneCameraDesc, SceneDocument, SceneEntityDesc, SceneLightDesc};
+pub use scene::{
+    SceneCameraDesc, SceneDocument, SceneEntityDesc, SceneLightDesc, ScenePhysicsDesc,
+    ScenePointLightDesc, SceneSpinDesc,
+};
 pub use texture::{ProceduralTextureSet, TextureData};

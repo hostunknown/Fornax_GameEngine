@@ -13,6 +13,9 @@ struct FrameUniforms {
     cascade_splits: vec4<f32>,
     cascade_vp: array<mat4x4<f32>, 3>,
     fog_params: vec4<f32>,
+    sky_zenith: vec4<f32>,
+    sky_horizon: vec4<f32>,
+    sky_ground: vec4<f32>,
 };
 
 struct GpuInstance {

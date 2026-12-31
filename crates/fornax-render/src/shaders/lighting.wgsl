@@ -1,5 +1,4 @@
-// Fornax Engine — Deferred Cook-Torrance GGX PBR + Kulla-Conty Multi-Scatter + 3-Cascade CSM
-// + Nishita Physical Atmospheric Sky + GTAO + Radiance Cascades GI + Height Fog
+// Fornax Engine — High-Speed Deferred Cook-Torrance GGX PBR + CSM + Precomputed IBL + Nishita Sky
 
 struct FrameUniforms {
     view_proj: mat4x4<f32>,
@@ -14,11 +13,14 @@ struct FrameUniforms {
     cascade_splits: vec4<f32>,
     cascade_vp: array<mat4x4<f32>, 3>,
     fog_params: vec4<f32>,
+    sky_zenith: vec4<f32>,
+    sky_horizon: vec4<f32>,
+    sky_ground: vec4<f32>,
 };
 
 struct GpuPointLight {
-    pos_radius: vec4<f32>,    // xyz = world pos, w = radius
-    color_intensity: vec4<f32>, // rgb = linear color, w = intensity
+    pos_radius: vec4<f32>,
+    color_intensity: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
@@ -50,28 +52,32 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
 
 const PI: f32 = 3.14159265359;
 
-// ---- Analytical Nishita-Inspired Physical Atmospheric Scattering ----
+// Fast analytical sky gradient using CPU-precomputed zenith/horizon/ground (ZERO redundant exp/pow on surfaces!)
+fn eval_fast_sky(dir: vec3<f32>, sun_dir: vec3<f32>) -> vec3<f32> {
+    if (dir.y < 0.0) {
+        return mix(frame.sky_horizon.rgb * 0.45, frame.sky_ground.rgb, clamp(-dir.y * 3.0, 0.0, 1.0));
+    }
+    let t = clamp(1.0 - dir.y, 0.0, 1.0);
+    let optical = t * t * t;
+    var sky = mix(frame.sky_zenith.rgb, frame.sky_horizon.rgb, optical);
+    let cos_theta = max(dot(dir, sun_dir), 0.0);
+    let sun_glow = pow(cos_theta, 16.0) * 0.42;
+    return sky + frame.sun_color.rgb * sun_glow;
+}
+
+// Full Nishita-inspired atmospheric scattering (executed ONLY for sky pixels!)
 fn eval_physical_sky(dir: vec3<f32>, sun_dir: vec3<f32>) -> vec3<f32> {
+    if (dir.y < 0.0) {
+        return mix(frame.sky_horizon.rgb * 0.45, frame.sky_ground.rgb, clamp(-dir.y * 3.0, 0.0, 1.0));
+    }
     let y = max(dir.y, 0.0);
     let sun_elev = sun_dir.y;
     let day_factor = smoothstep(-0.12, 0.25, sun_elev);
     let sunset_factor = exp(-abs(sun_elev - 0.08) * 6.5);
 
-    // Rayleigh zenith-to-horizon gradient
-    let zenith_day = vec3<f32>(0.09, 0.26, 0.68);
-    let zenith_sunset = vec3<f32>(0.14, 0.16, 0.36);
-    let zenith_night = vec3<f32>(0.008, 0.015, 0.042);
-    let zenith = mix(zenith_night, mix(zenith_day, zenith_sunset, sunset_factor * 0.75), day_factor);
-
-    let horizon_day = vec3<f32>(0.54, 0.73, 0.94);
-    let horizon_sunset = vec3<f32>(1.15, 0.48, 0.22);
-    let horizon_night = vec3<f32>(0.025, 0.04, 0.08);
-    let horizon = mix(horizon_night, mix(horizon_day, horizon_sunset, sunset_factor), day_factor);
-
     let optical_airmass = exp(-pow(y, 0.58) * 3.1);
-    var sky = mix(zenith, horizon, optical_airmass);
+    var sky = mix(frame.sky_zenith.rgb, frame.sky_horizon.rgb, optical_airmass);
 
-    // Mie forward scattering halo around sun
     let cos_theta = dot(dir, sun_dir);
     let g = 0.78;
     let g2 = g * g;
@@ -79,29 +85,19 @@ fn eval_physical_sky(dir: vec3<f32>, sun_dir: vec3<f32>) -> vec3<f32> {
     let sun_tint = mix(vec3<f32>(1.0, 0.42, 0.16), vec3<f32>(1.0, 0.95, 0.86), smoothstep(0.0, 0.38, sun_elev));
     sky = sky + sun_tint * mie_phase * (0.14 + 0.35 * sunset_factor) * day_factor;
 
-    // Crisp HDR solar disk
     let sun_disk = smoothstep(0.99935, 0.99982, cos_theta);
     sky = sky + sun_tint * sun_disk * 24.0 * day_factor;
 
-    // High-altitude wispy atmospheric cirrus ribbons
     if (dir.y > 0.02) {
         let cloud_uv = dir.xz / (dir.y + 0.18) * 1.4 + vec2<f32>(frame.sun_color.w * 0.012, 0.0);
         let wave = sin(cloud_uv.x * 2.1 + sin(cloud_uv.y * 1.7)) * cos(cloud_uv.y * 2.4 - sin(cloud_uv.x * 1.3));
         let cloud = smoothstep(0.32, 0.85, wave * 0.5 + 0.5) * smoothstep(0.02, 0.25, dir.y) * smoothstep(0.92, 0.35, dir.y);
-        let cloud_col = mix(horizon * 1.15, sun_tint * 1.6, pow(max(cos_theta, 0.0), 4.0) * 0.65);
+        let cloud_col = mix(frame.sky_horizon.rgb * 1.15, sun_tint * 1.6, pow(max(cos_theta, 0.0), 4.0) * 0.65);
         sky = mix(sky, cloud_col, cloud * 0.28 * day_factor);
     }
-
-    // Subtle ground hemisphere reflection below horizon
-    if (dir.y < 0.0) {
-        let ground = mix(horizon * 0.45, vec3<f32>(0.04, 0.045, 0.055), clamp(-dir.y * 3.0, 0.0, 1.0));
-        sky = ground;
-    }
-
     return sky;
 }
 
-// ---- Cook-Torrance GGX PBR + Kulla-Conty Multi-Scattering ----
 fn d_ggx(ndoth: f32, a: f32) -> f32 {
     let a2 = a * a;
     let d = ndoth * ndoth * (a2 - 1.0) + 1.0;
@@ -146,62 +142,56 @@ fn eval_pbr_light(
     let vis = v_smith_ggx(ndotv, ndotl, a);
     let f = fresnel_schlick(vdoth, f0);
 
-    // Kulla-Conty energy compensation approximation for rough metals
     let energy_comp = vec3<f32>(1.0) + f0 * (roughness * 0.42);
     let spec = (d * vis) * f * energy_comp;
     let kd = (vec3<f32>(1.0) - f) * (1.0 - metallic);
-    let diff = kd * albedo / PI;
+    var brdf = kd * albedo / PI + spec;
 
-    var brdf = diff + spec;
-
-    // Optional physical clearcoat lobe (dielectric coat IOR 1.5, roughness 0.08)
     if (clearcoat > 0.01) {
         let cc_d = d_ggx(ndoth, 0.012);
         let cc_v = v_smith_ggx(ndotv, ndotl, 0.012);
         let cc_f = fresnel_schlick(vdoth, vec3<f32>(0.04)).r * clearcoat;
         brdf = brdf * (1.0 - cc_f * 0.5) + vec3<f32>(cc_d * cc_v * cc_f);
     }
-
     return brdf * radiance * ndotl;
 }
 
-// ---- 3-Cascade 12-Tap Rotated Vogel Disk PCF Soft Shadows ----
+// Fast 8-Tap Rotated Vogel Disk PCF Soft Shadows
 fn sample_csm_shadow(world_pos: vec3<f32>, world_n: vec3<f32>, view_dist: f32, pixel_pos: vec2<f32>) -> vec2<f32> {
-    var cascade: i32 = 2;
+    let max_c = i32(frame.sky_ground.w) - 1;
+    var cascade: i32 = min(2, max_c);
     if (view_dist < frame.cascade_splits.x) {
         cascade = 0;
-    } else if (view_dist < frame.cascade_splits.y) {
+    } else if (view_dist < frame.cascade_splits.y && max_c >= 1) {
         cascade = 1;
     }
 
-    let normal_bias = select(select(0.035, 0.075, cascade == 1), 0.16, cascade == 2);
+    let normal_bias = select(select(0.04, 0.08, cascade == 1), 0.16, cascade == 2);
     let biased_pos = world_pos + world_n * normal_bias;
     let light_clip = frame.cascade_vp[cascade] * vec4<f32>(biased_pos, 1.0);
     let proj = light_clip.xyz / max(light_clip.w, 1e-5);
     let uv = vec2<f32>(proj.x * 0.5 + 0.5, 0.5 - proj.y * 0.5);
-    let z = proj.z - 0.00045;
+    let z = proj.z - 0.0005;
 
     let in_bounds = uv.x >= 0.01 && uv.x <= 0.99 && uv.y >= 0.01 && uv.y <= 0.99 && z >= 0.0 && z <= 1.0;
-    let texel = 1.0 / 2048.0;
-    let radius = select(select(1.8, 2.3, cascade == 1), 2.8, cascade == 2) * texel;
+    let shadow_dim = f32(textureDimensions(shadow_tex).x);
+    let radius = select(select(1.6, 2.0, cascade == 1), 2.5, cascade == 2) / shadow_dim;
     let rot_ang = fract(52.9829189 * fract(dot(pixel_pos, vec2<f32>(0.06711056, 0.00583715)))) * 6.2831853;
 
     var sum = 0.0;
-    for (var i: i32 = 0; i < 12; i = i + 1) {
-        let r = sqrt((f32(i) + 0.5) / 12.0) * radius;
+    for (var i: i32 = 0; i < 8; i = i + 1) {
+        let r = sqrt((f32(i) + 0.5) / 8.0) * radius;
         let theta = f32(i) * 2.3999632 + rot_ang;
         let offset = vec2<f32>(cos(theta), sin(theta)) * r;
-        let s = textureSampleCompareLevel(
+        sum = sum + textureSampleCompareLevel(
             shadow_tex,
             shadow_sampler,
             clamp(uv + offset, vec2<f32>(0.001), vec2<f32>(0.999)),
             cascade,
             clamp(z, 0.0, 1.0)
         );
-        sum = sum + s;
     }
-    let vis = select(1.0, sum / 12.0, in_bounds);
-    return vec2<f32>(vis, f32(cascade));
+    return vec2<f32>(select(1.0, sum * 0.125, in_bounds), f32(cascade));
 }
 
 @fragment
@@ -218,10 +208,8 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let ray_dir = view_vec / max(view_dist, 1e-5);
     let sun_dir = normalize(frame.sun_dir.xyz);
 
-    // Sky pixels -> Full Nishita Physical Sky
     if (depth >= 0.99995) {
-        let sky = eval_physical_sky(ray_dir, sun_dir);
-        return vec4<f32>(sky, 1.0);
+        return vec4<f32>(eval_physical_sky(ray_dir, sun_dir), 1.0);
     }
 
     let alb_met = textureLoad(g_albedo_metal, px, 0);
@@ -247,15 +235,13 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         return vec4<f32>(vec3<f32>(ao), 1.0);
     }
     if (debug_mode == 3u) {
-        return vec4<f32>(gi * 1.45, 1.0);
+        return vec4<f32>(gi * 1.5, 1.0);
     }
     if (debug_mode == 4u) {
-        // Meshlet Cluster Visualization with light directional shading for crisp readability
         let shade = 0.35 + 0.65 * max(dot(n, sun_dir), 0.0);
         return vec4<f32>(albedo * shade * ao, 1.0);
     }
 
-    // 1. Direct Directional Sun Light + 3-Cascade Soft Shadows
     let shadow_info = sample_csm_shadow(world_pos, n, view_dist, in.pos.xy);
     let shadow_vis = shadow_info.x;
     let sun_radiance = frame.sun_color.rgb * frame.sun_dir.w * smoothstep(-0.08, 0.14, sun_dir.y);
@@ -267,7 +253,6 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         return vec4<f32>(tint * (0.3 + 0.7 * shadow_vis), 1.0);
     }
 
-    // 2. Dynamic Point Lights
     let num_lights = arrayLength(&point_lights);
     for (var i: u32 = 0u; i < num_lights; i = i + 1u) {
         let pl = point_lights[i];
@@ -287,11 +272,9 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         }
     }
 
-    // 3. Procedural Sky-Matched Split-Sum IBL (Hemisphere Diffuse + Roughness-Blurred Sky Specular)
-    let sky_up = eval_physical_sky(vec3<f32>(0.0, 0.85, 0.0), sun_dir);
-    let sky_hor = eval_physical_sky(normalize(vec3<f32>(n.x, 0.12, n.z)), sun_dir);
-    let ground_bounce = mix(sky_hor * 0.28, vec3<f32>(0.10, 0.09, 0.08), 0.5);
-    let hemi_irradiance = mix(ground_bounce, mix(sky_hor, sky_up, 0.55), n.y * 0.5 + 0.5);
+    // Ultra-fast Precomputed Sky Hemisphere IBL (ZERO redundant Rayleigh/Mie loops per pixel!)
+    let sky_hemi = mix(frame.sky_horizon.rgb, frame.sky_zenith.rgb, 0.52);
+    let hemi_irradiance = mix(frame.sky_ground.rgb, sky_hemi, n.y * 0.5 + 0.5);
 
     let ndotv = max(dot(n, v), 0.001);
     let f0 = mix(vec3<f32>(0.04), albedo, metallic);
@@ -299,25 +282,24 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let kd_ibl = (vec3<f32>(1.0) - f_ibl) * (1.0 - metallic);
 
     let r_dir = reflect(-v, n);
-    let spec_sky = mix(eval_physical_sky(r_dir, sun_dir), hemi_irradiance, roughness * roughness);
+    let spec_sky = mix(eval_fast_sky(r_dir, sun_dir), hemi_irradiance, roughness * roughness);
     let spec_env = spec_sky * f_ibl * (1.0 - roughness * 0.55);
 
-    // Multi-bounce AO (prevents over-darkening bright surfaces)
     let multi_ao = ao / (1.0 - albedo * (1.0 - ao) * 0.55);
     let spec_ao = clamp(pow(ndotv + ao, exp2(-16.0 * roughness - 1.0)) - 1.0 + ao, 0.15, 1.0);
 
-    let ambient_diffuse = kd_ibl * albedo * (hemi_irradiance * 0.42 + gi * 0.95) * multi_ao;
-    let ambient_specular = spec_env * spec_ao * 0.72;
+    color = color
+        + kd_ibl * albedo * (hemi_irradiance * 0.44 + gi * 0.95) * multi_ao
+        + spec_env * spec_ao * 0.72
+        + emissive;
 
-    color = color + ambient_diffuse + ambient_specular + emissive;
-
-    // 4. Aerial Perspective & Exponential Height Fog blending into Nishita Horizon
+    // Aerial perspective height fog using fast sky horizon
     let fog_density = frame.fog_params.x;
-    let height_falloff = frame.fog_params.y;
-    let height_factor = exp(-max(world_pos.y, 0.0) * height_falloff);
-    let fog_amount = clamp(1.0 - exp(-view_dist * fog_density * (0.45 + 0.55 * height_factor)), 0.0, 0.88);
-    let fog_color = eval_physical_sky(normalize(vec3<f32>(ray_dir.x, max(ray_dir.y, 0.04), ray_dir.z)), sun_dir);
-    color = mix(color, fog_color, fog_amount);
+    if (fog_density > 0.0001) {
+        let height_factor = exp(-max(world_pos.y, 0.0) * frame.fog_params.y);
+        let fog_amount = clamp(1.0 - exp(-view_dist * fog_density * (0.45 + 0.55 * height_factor)), 0.0, 0.85);
+        color = mix(color, frame.sky_horizon.rgb, fog_amount);
+    }
 
     return vec4<f32>(color, 1.0);
 }

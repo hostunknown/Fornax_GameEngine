@@ -1,4 +1,4 @@
-use fornax_math::{Color, Mat4, Transform, Vec3};
+use fornax_math::{Color, Mat4, Ray, Transform, Vec2, Vec3};
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Hash)]
 pub struct MeshId(pub u32);
@@ -20,12 +20,12 @@ pub enum DebugViewMode {
 impl DebugViewMode {
     pub fn label(self) -> &'static str {
         match self {
-            Self::LitPbr => "LIT PBR",
-            Self::WorldNormals => "NORMALS",
+            Self::LitPbr => "Lit PBR",
+            Self::WorldNormals => "Normals",
             Self::GtaoOcclusion => "GTAO",
-            Self::RadianceGi => "RADIANCE GI",
-            Self::MeshletClusters => "MESHLETS",
-            Self::ShadowCascades => "CSM CASCADES",
+            Self::RadianceGi => "Radiance GI",
+            Self::MeshletClusters => "Meshlets",
+            Self::ShadowCascades => "Shadows",
         }
     }
 
@@ -54,7 +54,24 @@ impl TonemapMode {
         match self {
             Self::AgX => "AgX",
             Self::Aces => "ACES",
-            Self::Neutral => "NEUTRAL",
+            Self::Neutral => "Neutral",
+        }
+    }
+}
+
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+pub enum QualityPreset {
+    Performance,
+    High,
+    Ultra,
+}
+
+impl QualityPreset {
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Performance => "Performance",
+            Self::High => "High",
+            Self::Ultra => "Ultra",
         }
     }
 }
@@ -71,7 +88,7 @@ pub struct Camera {
 
 impl Default for Camera {
     fn default() -> Self {
-        Self::look_at(Vec3::new(0.0, 5.5, 16.0), Vec3::new(0.0, 2.2, 0.0), 55.0)
+        Self::look_at(Vec3::new(0.0, 5.5, 16.0), Vec3::new(0.0, 2.2, 0.0), 52.0)
     }
 }
 
@@ -100,6 +117,10 @@ impl Camera {
         self.forward().cross(Vec3::UP).normalize_or_zero()
     }
 
+    pub fn up(&self) -> Vec3 {
+        self.right().cross(self.forward()).normalize_or_zero()
+    }
+
     pub fn view_matrix(&self) -> Mat4 {
         Mat4::look_at_rh(self.position, self.position + self.forward(), Vec3::UP)
     }
@@ -110,6 +131,26 @@ impl Camera {
 
     pub fn view_proj(&self, aspect: f32) -> Mat4 {
         self.proj_matrix(aspect) * self.view_matrix()
+    }
+
+    /// Generates a world-space picking [`Ray`] from normalized `[0..1, 0..1]` viewport coordinates.
+    pub fn screen_uv_to_ray(&self, uv: Vec2, aspect: f32) -> Ray {
+        let inv_vp = self.view_proj(aspect).inverse();
+        let ndc_x = uv.x * 2.0 - 1.0;
+        let ndc_y = (1.0 - uv.y) * 2.0 - 1.0;
+        let near_pt = inv_vp.transform_point3(Vec3::new(ndc_x, ndc_y, 0.0));
+        let far_pt = inv_vp.transform_point3(Vec3::new(ndc_x, ndc_y, 1.0));
+        Ray::new(self.position, (far_pt - near_pt).normalize_or_zero())
+    }
+
+    /// Projects a world-space point into `[0..1, 0..1]` viewport UV coordinates + depth (`Some` if in front of camera).
+    pub fn project_world_to_uv(&self, world_pos: Vec3, aspect: f32) -> Option<(Vec2, f32)> {
+        let clip = self.view_proj(aspect) * world_pos.extend(1.0);
+        if clip.w <= 0.001 {
+            return None;
+        }
+        let ndc = clip.truncate() / clip.w;
+        Some((Vec2::new(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5), ndc.z))
     }
 }
 
@@ -155,11 +196,16 @@ pub struct PointLight {
 pub struct RenderSettings {
     pub debug_mode: DebugViewMode,
     pub tonemap_mode: TonemapMode,
+    pub quality: QualityPreset,
     pub exposure: f32,
     pub gi_strength: f32,
     pub fog_density: f32,
     pub fog_height_falloff: f32,
     pub enable_hiz_culling: bool,
+    pub enable_gtao: bool,
+    pub enable_gi: bool,
+    pub enable_bloom: bool,
+    pub show_editor_grid: bool,
 }
 
 impl Default for RenderSettings {
@@ -167,11 +213,39 @@ impl Default for RenderSettings {
         Self {
             debug_mode: DebugViewMode::LitPbr,
             tonemap_mode: TonemapMode::AgX,
+            quality: QualityPreset::High,
             exposure: 1.05,
-            gi_strength: 1.35,
-            fog_density: 0.0055,
+            gi_strength: 1.25,
+            fog_density: 0.0045,
             fog_height_falloff: 0.14,
             enable_hiz_culling: true,
+            enable_gtao: true,
+            enable_gi: true,
+            enable_bloom: true,
+            show_editor_grid: false,
+        }
+    }
+}
+
+impl RenderSettings {
+    pub fn apply_preset(&mut self, preset: QualityPreset) {
+        self.quality = preset;
+        match preset {
+            QualityPreset::Performance => {
+                self.enable_gtao = false;
+                self.enable_gi = false;
+                self.enable_bloom = false;
+            }
+            QualityPreset::High => {
+                self.enable_gtao = true;
+                self.enable_gi = true;
+                self.enable_bloom = true;
+            }
+            QualityPreset::Ultra => {
+                self.enable_gtao = true;
+                self.enable_gi = true;
+                self.enable_bloom = true;
+            }
         }
     }
 }

@@ -15,6 +15,9 @@ pub struct FrameUniforms {
     pub cascade_splits: [f32; 4],
     pub cascade_vp: [[[f32; 4]; 4]; 3],
     pub fog_params: [f32; 4],    // density, height_falloff, exposure, gi_strength
+    pub sky_zenith: [f32; 4],    // precomputed sky zenith rgb, w = enable_gtao (0/1)
+    pub sky_horizon: [f32; 4],   // precomputed sky horizon rgb, w = enable_gi (0/1)
+    pub sky_ground: [f32; 4],    // precomputed ground bounce rgb, w = active_cascades
 }
 
 #[repr(C)]

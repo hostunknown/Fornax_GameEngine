@@ -60,6 +60,27 @@ impl Quat {
         Self::from_rotation_y(yaw) * Self::from_rotation_x(pitch) * Self::from_rotation_z(roll)
     }
 
+    /// Extracts intrinsic Y-X-Z `(yaw, pitch, roll)` Euler angles in radians.
+    #[inline]
+    pub fn to_euler_yxz(self) -> (f32, f32, f32) {
+        let q = self.normalize();
+        // Forward vector (-Z rotated) & basis elements for R_y(yaw) * R_x(pitch) * R_z(roll)
+        let sin_pitch = (2.0 * (q.w * q.x - q.y * q.z)).clamp(-1.0, 1.0);
+        let pitch = sin_pitch.asin();
+        let (yaw, roll) = if sin_pitch.abs() < 0.9999 {
+            let yaw = (2.0 * (q.w * q.y + q.x * q.z))
+                .atan2(1.0 - 2.0 * (q.x * q.x + q.y * q.y));
+            let roll = (2.0 * (q.w * q.z + q.x * q.y))
+                .atan2(1.0 - 2.0 * (q.x * q.x + q.z * q.z));
+            (yaw, roll)
+        } else {
+            let yaw = (-2.0 * (q.x * q.z - q.w * q.y))
+                .atan2(1.0 - 2.0 * (q.y * q.y + q.z * q.z));
+            (yaw, 0.0)
+        };
+        (yaw, pitch, roll)
+    }
+
     /// Shortest-arc rotation from unit vector `from` to unit vector `to`.
     #[inline]
     pub fn from_rotation_arc(from: Vec3, to: Vec3) -> Self {

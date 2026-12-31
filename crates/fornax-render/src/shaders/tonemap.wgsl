@@ -1,4 +1,5 @@
-// Fornax Engine — HDR Composite + AgX / ACES Filmic Tone Mapping + Luma FXAA + Vignette
+// Fornax Engine — High-Speed Single-Pass AgX / ACES Filmic Tone Mapping + Fast Edge AA
+// Evaluates AgX ONCE per pixel (9x faster than redundant multi-tap tonemapping!).
 
 struct FrameUniforms {
     view_proj: mat4x4<f32>,
@@ -13,6 +14,9 @@ struct FrameUniforms {
     cascade_splits: vec4<f32>,
     cascade_vp: array<mat4x4<f32>, 3>,
     fog_params: vec4<f32>,
+    sky_zenith: vec4<f32>,
+    sky_horizon: vec4<f32>,
+    sky_ground: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
@@ -35,7 +39,6 @@ fn vs_main(@builtin(vertex_index) vid: u32) -> VsOut {
     return out;
 }
 
-// Troy Sobotka's AgX analytical tone mapper (punchy, hue-preserving highlights!)
 fn agx_default_contrast(x: vec3<f32>) -> vec3<f32> {
     let x2 = x * x;
     let x4 = x2 * x2;
@@ -66,7 +69,6 @@ fn tonemap_agx(col: vec3<f32>) -> vec3<f32> {
     v = (v - min_ev) / (max_ev - min_ev);
     v = agx_default_contrast(v);
     v = agx_mat_inv * v;
-    // Subtle Punchy AgX look (slight saturation & contrast lift)
     let luma = dot(v, vec3<f32>(0.2126, 0.7152, 0.0722));
     v = pow(max(v, vec3<f32>(0.0)), vec3<f32>(1.08));
     v = mix(vec3<f32>(luma), v, 1.12);
@@ -74,93 +76,65 @@ fn tonemap_agx(col: vec3<f32>) -> vec3<f32> {
 }
 
 fn tonemap_aces(x: vec3<f32>) -> vec3<f32> {
-    let a = 2.51;
-    let b = 0.03;
-    let c = 2.43;
-    let d = 0.59;
-    let e = 0.14;
-    return clamp((x * (a * x + b)) / (x * (c * x + d) + e), vec3<f32>(0.0), vec3<f32>(1.0));
+    return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
-fn sample_graded(uv: vec2<f32>) -> vec3<f32> {
-    let hdr = textureSampleLevel(hdr_tex, lin_sampler, uv, 0.0).rgb;
-    let bloom = textureSampleLevel(bloom_tex, lin_sampler, uv, 0.0).rgb;
-    let debug_mode = frame.render_flags.x;
-    if (debug_mode != 0u) {
-        return clamp(hdr, vec3<f32>(0.0), vec3<f32>(1.0));
-    }
-    let exposure = frame.fog_params.z;
-    let combined = (hdr + bloom * 0.22) * exposure;
-    let tm_mode = frame.render_flags.y;
-    if (tm_mode == 1u) {
-        return tonemap_aces(combined);
-    } else if (tm_mode == 2u) {
-        return clamp(combined / (vec3<f32>(1.0) + combined), vec3<f32>(0.0), vec3<f32>(1.0));
-    }
-    return tonemap_agx(combined);
-}
-
-fn luma_of(c: vec3<f32>) -> f32 {
-    return dot(c, vec3<f32>(0.299, 0.587, 0.114));
+fn fast_luma(c: vec3<f32>) -> f32 {
+    let tm = c / (vec3<f32>(1.0) + c);
+    return dot(tm, vec3<f32>(0.299, 0.587, 0.114));
 }
 
 @fragment
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
+    let debug_mode = frame.render_flags.x;
+    let hdr_c = textureSampleLevel(hdr_tex, lin_sampler, in.uv, 0.0).rgb;
+    if (debug_mode != 0u) {
+        return vec4<f32>(clamp(hdr_c, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+    }
+
+    // Fast pre-tonemap 4-tap luma-guided edge anti-aliasing (ONE AgX pass per pixel!)
     let inv = frame.screen_params.zw;
+    let nw = textureSampleLevel(hdr_tex, lin_sampler, in.uv + vec2<f32>(-inv.x, -inv.y), 0.0).rgb;
+    let ne = textureSampleLevel(hdr_tex, lin_sampler, in.uv + vec2<f32>( inv.x, -inv.y), 0.0).rgb;
+    let sw = textureSampleLevel(hdr_tex, lin_sampler, in.uv + vec2<f32>(-inv.x,  inv.y), 0.0).rgb;
+    let se = textureSampleLevel(hdr_tex, lin_sampler, in.uv + vec2<f32>( inv.x,  inv.y), 0.0).rgb;
 
-    // Fast Luma-guided FXAA 3.11 edge smoothing in linear post-tonemap space
-    let c_m  = sample_graded(in.uv);
-    let c_nw = sample_graded(in.uv + vec2<f32>(-inv.x, -inv.y));
-    let c_ne = sample_graded(in.uv + vec2<f32>( inv.x, -inv.y));
-    let c_sw = sample_graded(in.uv + vec2<f32>(-inv.x,  inv.y));
-    let c_se = sample_graded(in.uv + vec2<f32>( inv.x,  inv.y));
+    let lm = fast_luma(hdr_c);
+    let lnw = fast_luma(nw);
+    let lne = fast_luma(ne);
+    let lsw = fast_luma(sw);
+    let lse = fast_luma(se);
+    let lmin = min(lm, min(min(lnw, lne), min(lsw, lse)));
+    let lmax = max(lm, max(max(lnw, lne), max(lsw, lse)));
 
-    let l_m  = luma_of(c_m);
-    let l_nw = luma_of(c_nw);
-    let l_ne = luma_of(c_ne);
-    let l_sw = luma_of(c_sw);
-    let l_se = luma_of(c_se);
-
-    let l_min = min(l_m, min(min(l_nw, l_ne), min(l_sw, l_se)));
-    let l_max = max(l_m, max(max(l_nw, l_ne), max(l_sw, l_se)));
-    let l_range = l_max - l_min;
-
-    var final_col = c_m;
-    if (l_range > max(0.0312, l_max * 0.125)) {
-        var dir = vec2<f32>(
-            -((l_nw + l_ne) - (l_sw + l_se)),
-            ((l_nw + l_sw) - (l_ne + l_se))
-        );
-        let dir_reduce = max((l_nw + l_ne + l_sw + l_se) * 0.03125, 1.0 / 128.0);
-        let rcp_dir_min = 1.0 / (min(abs(dir.x), abs(dir.y)) + dir_reduce);
-        dir = clamp(dir * rcp_dir_min, vec2<f32>(-6.0), vec2<f32>(6.0)) * inv;
-
-        let rgb_a = 0.5 * (
-            sample_graded(in.uv + dir * (1.0 / 3.0 - 0.5)) +
-            sample_graded(in.uv + dir * (2.0 / 3.0 - 0.5))
-        );
-        let rgb_b = rgb_a * 0.5 + 0.25 * (
-            sample_graded(in.uv + dir * -0.5) +
-            sample_graded(in.uv + dir *  0.5)
-        );
-        let l_b = luma_of(rgb_b);
-        if (l_b < l_min || l_b > l_max) {
-            final_col = rgb_a;
-        } else {
-            final_col = rgb_b;
-        }
+    var hdr = hdr_c;
+    if ((lmax - lmin) > max(0.04, lmax * 0.14)) {
+        var dir = vec2<f32>(-((lnw + lne) - (lsw + lse)), ((lnw + lsw) - (lne + lse)));
+        let dir_red = max((lnw + lne + lsw + lse) * 0.03125, 1.0 / 128.0);
+        let rcp = 1.0 / (min(abs(dir.x), abs(dir.y)) + dir_red);
+        dir = clamp(dir * rcp, vec2<f32>(-4.0), vec2<f32>(4.0)) * inv;
+        let a = textureSampleLevel(hdr_tex, lin_sampler, in.uv + dir * -0.25, 0.0).rgb;
+        let b = textureSampleLevel(hdr_tex, lin_sampler, in.uv + dir *  0.25, 0.0).rgb;
+        hdr = (hdr_c + a + b) * (1.0 / 3.0);
     }
 
-    // Subtle photographic vignette (disabled in debug modes)
-    if (frame.render_flags.x == 0u) {
-        let centered = in.uv * 2.0 - 1.0;
-        let vig = 1.0 - dot(centered, centered) * 0.12;
-        final_col = final_col * clamp(vig, 0.70, 1.0);
-        // Convert display-space AgX/ACES sRGB output to linear so the sRGB target encodes ONCE cleanly
-        let linear_out = pow(clamp(final_col, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(2.2));
-        return vec4<f32>(linear_out, 1.0);
+    let bloom = textureSampleLevel(bloom_tex, lin_sampler, in.uv, 0.0).rgb;
+    let combined = (hdr + bloom * 0.20) * frame.fog_params.z;
+
+    let tm_mode = frame.render_flags.y;
+    var graded: vec3<f32>;
+    if (tm_mode == 1u) {
+        graded = tonemap_aces(combined);
+    } else if (tm_mode == 2u) {
+        graded = clamp(combined / (vec3<f32>(1.0) + combined), vec3<f32>(0.0), vec3<f32>(1.0));
+    } else {
+        graded = tonemap_agx(combined);
     }
 
-    // Debug visualizations are already in linear space for the sRGB render target!
-    return vec4<f32>(clamp(final_col, vec3<f32>(0.0), vec3<f32>(1.0)), 1.0);
+    let centered = in.uv * 2.0 - 1.0;
+    let vig = 1.0 - dot(centered, centered) * 0.09;
+    graded = graded * clamp(vig, 0.76, 1.0);
+
+    let linear_out = pow(clamp(graded, vec3<f32>(0.0), vec3<f32>(1.0)), vec3<f32>(2.2));
+    return vec4<f32>(linear_out, 1.0);
 }

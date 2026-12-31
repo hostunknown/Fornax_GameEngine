@@ -223,38 +223,30 @@ pub fn run_all_benchmarks() -> Result<BenchmarkReport, String> {
 
     // Warm up 5 frames
     for _ in 0..5 {
-        let view = renderer.offscreen_view() as *const wgpu::TextureView;
-        unsafe {
-            renderer.render_frame(
-                &*view,
-                &engine.camera,
-                &engine.sun,
-                engine.extracted_lights(),
-                engine.extracted_objects(),
-                &engine.settings,
-                &[],
-                engine.sim_time,
-            );
-        }
+        renderer.render_to_viewport(
+            &engine.camera,
+            &engine.sun,
+            engine.extracted_lights(),
+            engine.extracted_objects(),
+            &engine.settings,
+            &[],
+            engine.sim_time,
+        );
     }
     let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
 
     let frames = 60u32;
     let t0 = Instant::now();
     for f in 0..frames {
-        let view = renderer.offscreen_view() as *const wgpu::TextureView;
-        unsafe {
-            renderer.render_frame(
-                &*view,
-                &engine.camera,
-                &engine.sun,
-                engine.extracted_lights(),
-                engine.extracted_objects(),
-                &engine.settings,
-                &[],
-                engine.sim_time + f as f32 * 0.016,
-            );
-        }
+        renderer.render_to_viewport(
+            &engine.camera,
+            &engine.sun,
+            engine.extracted_lights(),
+            engine.extracted_objects(),
+            &engine.settings,
+            &[],
+            engine.sim_time + f as f32 * 0.016,
+        );
     }
     let _ = gpu.device.poll(wgpu::PollType::wait_indefinitely());
     let total_gpu_ms = t0.elapsed().as_secs_f64() * 1000.0;

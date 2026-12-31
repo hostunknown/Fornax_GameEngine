@@ -1,6 +1,4 @@
-// Fornax Engine — Screen-Space Radiance Cascades / Multi-Interval Indirect Diffuse GI Compute Shader
-// Evaluates near-field high-spatial and far-field broad-angle indirect diffuse bounces from
-// previous-frame HDR radiance + current G-Buffer depth/normals with zero-noise stability.
+// Fornax Engine — Fast Screen-Space Radiance Cascades GI Compute Shader (6 rays x 2 intervals)
 
 struct FrameUniforms {
     view_proj: mat4x4<f32>,
@@ -15,6 +13,9 @@ struct FrameUniforms {
     cascade_splits: vec4<f32>,
     cascade_vp: array<mat4x4<f32>, 3>,
     fog_params: vec4<f32>,
+    sky_zenith: vec4<f32>,
+    sky_horizon: vec4<f32>,
+    sky_ground: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> frame: FrameUniforms;
@@ -40,6 +41,11 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         return;
     }
 
+    if (frame.sky_horizon.w < 0.5) {
+        textureStore(out_gi, vec2<i32>(gid.xy), vec4<f32>(0.0, 0.0, 0.0, 1.0));
+        return;
+    }
+
     let full_dims = textureDimensions(depth_tex);
     let scale = vec2<f32>(full_dims) / vec2<f32>(dims);
     let full_px = min(vec2<i32>(vec2<f32>(gid.xy) * scale + 0.5), vec2<i32>(full_dims) - vec2<i32>(1));
@@ -55,19 +61,16 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
     let world_n = normalize(textureLoad(normal_tex, full_px, 0).xyz);
     let jitter = ign(vec2<f32>(gid.xy));
 
-    // Dual-interval Radiance Cascade sampling:
-    // Cascade 0 (short range: 12..48px) captures crisp emissive/albedo color bleeding.
-    // Cascade 1 (medium range: 52..160px) captures wide indirect room/courtyard bounce.
     var accum_rad = vec3<f32>(0.0);
     var weight_sum = 0.001;
-    let rays = 8;
+    let rays = 6;
 
     for (var r: i32 = 0; r < rays; r = r + 1) {
         let ang = (f32(r) + jitter) * (6.2831853 / f32(rays));
         let dir2 = vec2<f32>(cos(ang), sin(ang));
 
-        for (var c: i32 = 0; c < 3; c = c + 1) {
-            let rad_px = select(select(18.0, 56.0, c == 1), 135.0, c == 2) * (0.75 + 0.5 * jitter);
+        for (var c: i32 = 0; c < 2; c = c + 1) {
+            let rad_px = select(24.0, 96.0, c == 1) * (0.75 + 0.5 * jitter);
             let s_px = vec2<i32>(vec2<f32>(full_px) + dir2 * rad_px);
             if (s_px.x < 0 || s_px.y < 0 || s_px.x >= i32(full_dims.x) || s_px.y >= i32(full_dims.y)) {
                 continue;
@@ -91,7 +94,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
             let s_n = normalize(textureLoad(normal_tex, s_px, 0).xyz);
             let back_facing = max(dot(s_n, -l_dir), 0.12);
             let raw_rad = max(textureLoad(prev_hdr_tex, s_px, 0).rgb, vec3<f32>(0.0));
-            // Soft energy-conserving compression prevents multi-frame feedback blowout
             let radiance = raw_rad / (vec3<f32>(1.0) + raw_rad * 0.65);
             let atten = 1.0 / (1.0 + dist * dist * 0.35);
             let w = ndotl * back_facing * atten;
@@ -100,6 +102,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>) {
         }
     }
 
-    let gi = (accum_rad / max(weight_sum + 1.25, 1.25)) * frame.fog_params.w * 0.62;
+    let gi = (accum_rad / max(weight_sum + 1.15, 1.15)) * frame.fog_params.w * 0.68;
     textureStore(out_gi, vec2<i32>(gid.xy), vec4<f32>(gi, 1.0));
 }
